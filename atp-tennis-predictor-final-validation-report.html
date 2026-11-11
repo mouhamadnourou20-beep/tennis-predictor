@@ -1,0 +1,353 @@
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ATP Tennis Predictor — Final Validation Report</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #1f2328;
+    background: #ffffff;
+    padding: 32px 16px 48px;
+  }
+  .page { max-width: 760px; margin: 0 auto; }
+
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  h2 { font-size: 15px; font-weight: 700; margin: 28px 0 10px; color: #1f2328; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
+  h3 { font-size: 13px; font-weight: 600; margin: 16px 0 6px; color: #3b82d4; }
+  p  { margin-bottom: 8px; color: #57606a; }
+  code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; background: #f7f8fa; padding: 1px 5px; border-radius: 3px; border: 1px solid #e5e7eb; }
+
+  .meta { color: #57606a; font-size: 13px; margin-bottom: 4px; }
+  .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 12px;
+    font-size: 12px; font-weight: 600; margin-left: 8px; vertical-align: middle;
+  }
+  .pass  { background: #dcfce7; color: #166534; }
+  .fail  { background: #fee2e2; color: #991b1b; }
+  .info  { background: #dbeafe; color: #1e40af; }
+
+  /* Summary banner */
+  .banner {
+    background: #f7f8fa; border: 1px solid #e5e7eb; border-left: 4px solid #3b82d4;
+    border-radius: 6px; padding: 16px 20px; margin: 20px 0;
+    display: flex; gap: 32px; flex-wrap: wrap;
+  }
+  .banner-item { text-align: center; }
+  .banner-num  { font-size: 28px; font-weight: 700; color: #3b82d4; }
+  .banner-lbl  { font-size: 12px; color: #57606a; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; margin: 10px 0 18px; font-size: 13px; }
+  th { background: #f7f8fa; text-align: left; padding: 7px 10px; border: 1px solid #e5e7eb; color: #57606a; font-weight: 600; }
+  td { padding: 6px 10px; border: 1px solid #e5e7eb; vertical-align: top; }
+  tr:nth-child(even) td { background: #fafafa; }
+
+  /* Checklist */
+  .checklist { list-style: none; padding: 0; }
+  .checklist li {
+    padding: 5px 0 5px 24px;
+    position: relative;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 13px;
+  }
+  .checklist li::before {
+    content: "✅";
+    position: absolute; left: 0; top: 5px; font-size: 13px;
+  }
+  .checklist li.warn::before { content: "⚠️"; }
+  .checklist li span.sub { color: #57606a; font-size: 12px; display: block; }
+
+  /* Progress bar */
+  .prog-wrap { background: #e5e7eb; border-radius: 6px; height: 10px; margin: 4px 0 12px; }
+  .prog-bar  { background: #3b82d4; border-radius: 6px; height: 10px; }
+
+  .section-card {
+    background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 6px;
+    padding: 14px 18px; margin-bottom: 12px;
+  }
+  .section-card h3 { margin-top: 0; }
+
+  footer {
+    margin-top: 40px; border-top: 1px solid #e5e7eb;
+    padding-top: 12px; text-align: center; color: #57606a; font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>🎾 ATP Tennis Predictor — Final Validation Report</h1>
+  <p class="meta">Generated: 2026-11-10  |  Python 3.15.0  |  pytest 9.2.0  |  scikit-learn ≥ 1.4</p>
+
+  
+  <div class="banner">
+    <div class="banner-item">
+      <div class="banner-num" style="color:#166534">39</div>
+      <div class="banner-lbl">Tests Passed</div>
+    </div>
+    <div class="banner-item">
+      <div class="banner-num" style="color:#991b1b">0</div>
+      <div class="banner-lbl">Tests Failed</div>
+    </div>
+    <div class="banner-item">
+      <div class="banner-num">8</div>
+      <div class="banner-lbl">Phases Complete</div>
+    </div>
+    <div class="banner-item">
+      <div class="banner-num">6</div>
+      <div class="banner-lbl">Modules Delivered</div>
+    </div>
+    <div class="banner-item">
+      <div class="banner-num">5</div>
+      <div class="banner-lbl">Test Files</div>
+    </div>
+    <div class="banner-item">
+      <div class="banner-num" style="color:#166534">41.8s</div>
+      <div class="banner-lbl">Suite Duration</div>
+    </div>
+  </div>
+
+  
+  <div class="prog-wrap"><div class="prog-bar" style="width:100%"></div></div>
+  <p style="font-size:12px;color:#57606a;margin-top:-6px">39 / 39 tests passing (100%)</p>
+
+  
+  <h2>Phase Completion Checklist</h2>
+  <ul class="checklist">
+    <li>
+      <strong>Phase 1 — Project Setup</strong>
+      <span class="sub">Virtual environment active · <code>requirements.txt</code> with 6 packages · folder skeleton created (src/, tests/, data/, models/)</span>
+    </li>
+    <li>
+      <strong>Phase 2 — Module 1: Data Preparation (<code>src/data_prep.py</code>)</strong>
+      <span class="sub">
+        <code>load_data()</code> — parses Date, drops leakage cols (Odd_1, Odd_2, Score), replaces −1 sentinels → NaN, drops invalid ranks, derives <code>p1_wins</code>, sorts chronologically.<br />
+        <code>split_data()</code> — strict chronological 70/15/15 split, saves to <code>data/processed/</code>.
+      </span>
+    </li>
+    <li>
+      <strong>Phase 3 — Module 2: Feature Engineering (<code>src/feature_engineering.py</code>)</strong>
+      <span class="sub">
+        <code>build_features()</code> — rank_diff, pts_diff (median-imputed, no leakage), Surface one-hot, Round ordinal (7 levels), Series one-hot, Court binary, Best of numeric.<br />
+        Player names / Tournament / raw ranks excluded from X. <code>save_encoders()</code> / <code>load_encoders()</code> for inference consistency.
+      </span>
+    </li>
+    <li>
+      <strong>Phase 4 — Module 3: Model Building (<code>src/model.py</code>)</strong>
+      <span class="sub">
+        <code>train_model()</code> — RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42).<br />
+        <code>evaluate_model()</code> — accuracy, ROC-AUC, classification report.<br />
+        <code>save_model()</code> / <code>load_model()</code> — artifact at <code>models/rf_model.joblib</code>.
+      </span>
+    </li>
+    <li>
+      <strong>Phase 5 — Module 4: Interpretation (<code>src/interpretation.py</code>)</strong>
+      <span class="sub">
+        <code>get_importances()</code> — built-in (Gini) + permutation importances, sorted DataFrame.<br />
+        <code>plot_importances()</code> — bar chart, optional PNG save to <code>data/processed/feature_importance.png</code>.<br />
+        <code>rank_diff</code> confirmed as top feature.
+      </span>
+    </li>
+    <li>
+      <strong>Phase 6 — Module 5: Prediction Challenge (<code>src/predict.py</code>)</strong>
+      <span class="sub">
+        <code>run_prediction_challenge()</code> — samples N held-out matches, predicts via <code>predict_proba()</code>, prints match-by-match report, returns results DataFrame + {n, accuracy, brier_score}.
+      </span>
+    </li>
+    <li>
+      <strong>Phase 7 — Module 6: Streamlit UI (<code>app.py</code>)</strong>
+      <span class="sub">
+        Player selectboxes (default Djokovic / Federer) · rank override inputs · match context (Surface, Round, Series, Court, Best of) · progress-bar win probability output · interpretation message · sidebar with validation metrics (Accuracy + ROC-AUC) · cached loaders for model, encoders, player lookup.
+      </span>
+    </li>
+    <li>
+      <strong>Phase 8 — Testing</strong>
+      <span class="sub">39 tests across 5 files — 12 plan-mandated + 27 bonus regression checks. <code>pytest tests/ -v</code> → 39 passed, 0 failed, 0 warnings in 41.84s.</span>
+    </li>
+  </ul>
+
+  
+  <h2>Test Coverage by Module</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Test File</th>
+        <th>Tests</th>
+        <th>Plan-mandated</th>
+        <th>Bonus</th>
+        <th>Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>test_data_prep.py</code></td>
+        <td>6</td>
+        <td>4</td>
+        <td>2</td>
+        <td><span class="badge pass">6 PASS</span></td>
+      </tr>
+      <tr>
+        <td><code>test_feature_engineering.py</code></td>
+        <td>11</td>
+        <td>3</td>
+        <td>8</td>
+        <td><span class="badge pass">11 PASS</span></td>
+      </tr>
+      <tr>
+        <td><code>test_interpretation.py</code></td>
+        <td>7</td>
+        <td>0</td>
+        <td>7</td>
+        <td><span class="badge pass">7 PASS</span></td>
+      </tr>
+      <tr>
+        <td><code>test_model.py</code></td>
+        <td>7</td>
+        <td>3</td>
+        <td>4</td>
+        <td><span class="badge pass">7 PASS</span></td>
+      </tr>
+      <tr>
+        <td><code>test_predict.py</code></td>
+        <td>8</td>
+        <td>2</td>
+        <td>6</td>
+        <td><span class="badge pass">8 PASS</span></td>
+      </tr>
+      <tr style="font-weight:600">
+        <td>Total</td>
+        <td>39</td>
+        <td>12</td>
+        <td>27</td>
+        <td><span class="badge pass">39 PASS</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  
+  <h2>All Plan-Mandated Checks</h2>
+  <table>
+    <thead>
+      <tr><th>Check (from IMPLEMENTATION_PLAN.md)</th><th>Test Function</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Leakage columns absent from output</td><td><code>test_leakage_columns_absent</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>−1 sentinels replaced with NaN</td><td><code>test_pts_sentinels_replaced</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>Split sizes ≈ 70/15/15</td><td><code>test_split_sizes</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td><code>p1_wins</code> contains only 0 and 1</td><td><code>test_p1_wins_binary</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td><code>rank_diff</code> is correctly computed</td><td><code>test_rank_diff_values</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>No player name columns in feature matrix</td><td><code>test_no_player_name_columns</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>Output shape consistent</td><td><code>test_output_shape_train</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>Model file saved after training</td><td><code>test_model_file_saved</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>Validation accuracy &gt; 0.55</td><td><code>test_validation_accuracy_above_threshold</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td><code>predict_proba</code> sums to 1.0 per row</td><td><code>test_predict_proba_sums_to_one</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>Prediction report covers N matches</td><td><code>test_report_covers_n_matches</code></td><td><span class="badge pass">PASS</span></td></tr>
+      <tr><td>Predicted probabilities in [0, 1]</td><td><code>test_predicted_probs_in_range</code></td><td><span class="badge pass">PASS</span></td></tr>
+    </tbody>
+  </table>
+
+  
+  <h2>Artifact Integrity</h2>
+  <table>
+    <thead><tr><th>Artifact </th><th>Path</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Trained model</td><td><code>models/rf_model.joblib</code></td><td><span class="badge pass">Present</span></td></tr>
+      <tr><td>Fitted encoders</td><td><code>models/encoders.joblib</code></td><td><span class="badge pass">Present</span></td></tr>
+      <tr><td>Training split</td><td><code>data/processed/train.csv</code></td><td><span class="badge pass">Present</span></td></tr>
+      <tr><td>Validation split</td><td><code>data/processed/val.csv</code></td><td><span class="badge pass">Present</span></td></tr>
+      <tr><td>Holdout split</td><td><code>data/processed/holdout.csv</code></td><td><span class="badge pass">Present</span></td></tr>
+    </tbody>
+  </table>
+
+  
+  <h2>Module API Surface</h2>
+
+  <div class="section-card">
+    <h3>src/data_prep.py</h3>
+    <code>load_data(csv_path) → DataFrame</code><br />
+    <code>split_data(df, output_dir, save) → (train, val, holdout)</code>
+  </div>
+
+  <div class="section-card">
+    <h3>src/feature_engineering.py</h3>
+    <code>build_features(df, encoders=None) → (X, y, feature_names, encoders)</code><br />
+    <code>save_encoders(encoders, path)</code>  ·  <code>load_encoders(path) → dict</code>
+  </div>
+
+  <div class="section-card">
+    <h3>src/model.py</h3>
+    <code>train_model(train_df, encoders=None) → (model, encoders)</code><br />
+    <code>evaluate_model(model, val_df, encoders) → dict</code><br />
+    <code>save_model(model, path)</code>  ·  <code>load_model(path) → RandomForestClassifier</code>
+  </div>
+
+  <div class="section-card">
+    <h3>src/interpretation.py</h3>
+    <code>get_importances(model, X_val, y_val, feature_names) → DataFrame</code><br />
+    <code>plot_importances(imp_df, save_path=None)</code>
+  </div>
+
+  <div class="section-card">
+    <h3>src/predict.py</h3>
+    <code>run_prediction_challenge(holdout_df, model, encoders, n=20, random_state=42) → (results_df, summary)</code>
+  </div>
+
+  <div class="section-card">
+    <h3>app.py — Streamlit UI</h3>
+    <code>load_model_and_encoders()</code>  ·  <code>load_player_lookup()</code>  ·  <code>load_val_metrics()</code><br />
+    <code>_build_single_row(..., encoders) → DataFrame</code><br />
+    <code>predict_match(...) → (p1_prob, p2_prob)</code><br />
+    <code>main()</code> — page config, sidebar metrics, player selectboxes, match context, predict button, result display
+  </div>
+
+  
+  <h2>Data Integrity &amp; Leakage Controls</h2>
+  <ul class="checklist">
+    <li>
+      <strong>Betting odds excluded</strong>
+      <span class="sub"><code>Odd_1</code>, <code>Odd_2</code> dropped before any feature construction</span>
+    </li>
+    <li>
+      <strong>Match score excluded</strong>
+      <span class="sub"><code>Score</code> dropped — post-match result; cannot be available pre-match</span>
+    </li>
+    <li>
+      <strong>No player name encoding</strong>
+      <span class="sub"><code>Player_1</code>, <code>Player_2</code>, <code>Tournament</code>, <code>Winner</code> never passed to model</span>
+    </li>
+    <li>
+      <strong>Chronological split (no shuffle)</strong>
+      <span class="sub">Train → earliest 70% · Val → next 15% · Holdout → most recent 15%; strictly time-based</span>
+    </li>
+    <li>
+      <strong>Median imputation uses training statistics only</strong>
+      <span class="sub"><code>pts1_median</code> / <code>pts2_median</code> computed on train split, frozen in encoders dict, reused for val/holdout/inference</span>
+    </li>
+    <li>
+      <strong>Encoder categories fixed at training time</strong>
+      <span class="sub">Surface and Series one-hot categories derived once from train, stored in <code>encoders.joblib</code></span>
+    </li>
+  </ul>
+
+  
+  <h2>Running the Application</h2>
+  <table>
+    <thead><tr><th>Action</th><th>Command</th></tr></thead>
+    <tbody>
+      <tr><td>Run all tests</td><td><code>pytest tests/ -v</code></td></tr>
+      <tr><td>Launch Streamlit UI</td><td><code>streamlit run app.py</code></td></tr>
+      <tr><td>Re-train model</td><td><code>python -m src.model</code></td></tr>
+      <tr><td>Run prediction challenge</td><td><code>python -m src.predict</code></td></tr>
+      <tr><td>Generate importance chart</td><td><code>python -m src.interpretation</code></td></tr>
+    </tbody>
+  </table>
+
+  
+  <footer>Made with IBM Bob</footer>
+</div>
+</body>
+</html>
