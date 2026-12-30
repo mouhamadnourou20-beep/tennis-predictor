@@ -51,6 +51,7 @@ def run_prediction_challenge(
         ``{"n": int, "accuracy": float, "brier_score": float}``
     """
     from src.feature_engineering import build_features
+    from src.model import predict_p1_proba
 
     # ── Sample matches ────────────────────────────────────────────────────────
     sample = holdout_df.sample(n=min(n, len(holdout_df)), random_state=random_state)
@@ -60,10 +61,9 @@ def run_prediction_challenge(
     X_sample, y_sample, _, _ = build_features(sample, encoders=encoders)
 
     # ── Predict ───────────────────────────────────────────────────────────────
-    proba        = model.predict_proba(X_sample)   # shape (n, 2)
-    p1_win_proba = proba[:, 1]                     # probability that p1_wins==1
-    p2_win_proba = proba[:, 0]
-    y_pred       = model.predict(X_sample)         # 0 or 1
+    p1_win_proba = predict_p1_proba(model, X_sample)
+    p2_win_proba = 1.0 - p1_win_proba
+    y_pred       = (p1_win_proba >= 0.5).astype(int)
 
     # ── Assemble results DataFrame ────────────────────────────────────────────
     predicted_winner = np.where(y_pred == 1, sample["Player_1"], sample["Player_2"])

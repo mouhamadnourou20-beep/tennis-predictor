@@ -38,6 +38,12 @@ ROUND_ORDER = {
     "The Final":    7,
 }
 
+# Player-1-minus-player-2 features: swapping the players negates each of them
+DIFF_COLS = [
+    "rank_diff", "log_rank_diff", "pts_diff", "elo_diff", "surface_elo_diff",
+    "form_diff", "fatigue_diff", "experience_diff", "h2h_diff",
+]
+
 # Columns that must never appear in the feature matrix
 _EXCLUDE_COLS = {
     "Player_1", "Player_2", "Tournament", "Winner",
@@ -56,7 +62,8 @@ def build_features(
     ----------
     df : pd.DataFrame
         Output of ``load_data()`` — must contain at minimum:
-        Rank_1, Rank_2, Pts_1, Pts_2, Surface, Round, Series, Court, Best of, p1_wins.
+        Rank_1, Rank_2, Pts_1, Pts_2, Surface, Round, Series, Court, Best of, p1_wins
+        and the player history columns (``HISTORY_COLS``).
     encoders : dict, optional
         Dict produced by a previous call in training mode.  Supply this when
         transforming validation / holdout / inference data so medians and
@@ -79,7 +86,7 @@ def build_features(
     # ── 1. rank_diff ──────────────────────────────────────────────────────────
     df["rank_diff"] = df["Rank_1"] - df["Rank_2"]
 
-    # ── 2. pts_diff (impute NaN with training median) ─────────────────────────
+    # ── 2. pts_diff and history differences ─────────────────────────
     if encoders is None:
         pts1_median = float(df["Pts_1"].median())
         pts2_median = float(df["Pts_2"].median())
@@ -87,9 +94,17 @@ def build_features(
         pts1_median = encoders["pts1_median"]
         pts2_median = encoders["pts2_median"]
 
-    df["Pts_1_imp"] = df["Pts_1"].fillna(pts1_median)
-    df["Pts_2_imp"] = df["Pts_2"].fillna(pts2_median)
-    df["pts_diff"]  = df["Pts_1_imp"] - df["Pts_2_imp"]
+    # Unknown points on either side count as "no difference", so that swapping
+    # the two players exactly negates the feature.
+    df["pts_diff"] = (df["Pts_1"] - df["Pts_2"]).fillna(0.0)
+
+    df["log_rank_diff"] = np.log(df["Rank_1"]) - np.log(df["Rank_2"])
+    df["elo_diff"] = df["p1_elo"] - df["p2_elo"]
+    df["surface_elo_diff"] = df["p1_surface_elo"] - df["p2_surface_elo"]
+    df["form_diff"] = df["p1_form"] - df["p2_form"]
+    df["fatigue_diff"] = df["p1_recent_matches"] - df["p2_recent_matches"]
+    df["experience_diff"] = np.log1p(df["p1_matches"]) - np.log1p(df["p2_matches"])
+    df["h2h_diff"] = df["p1_h2h_wins"] - df["p2_h2h_wins"]
 
     # ── 3a. Surface → one-hot ─────────────────────────────────────────────────
     if encoders is None:
@@ -121,7 +136,8 @@ def build_features(
 
     # ── 5. Assemble feature matrix ────────────────────────────────────────────
     feature_cols = (
-        ["rank_diff", "pts_diff", "Best of", "round_ordinal", "court_outdoor"]
+        list(DIFF_COLS)
+        + ["Best of", "round_ordinal", "court_outdoor"]
         + [f"surface_{c.lower()}" for c in surface_categories]
         + ["series_" + c.lower().replace(" ", "_") for c in series_categories]
     )

@@ -7,6 +7,8 @@ train / validation / holdout CSV files in data/processed/.
 from pathlib import Path
 import pandas as pd
 
+from src.player_history import add_history_features
+
 # Columns that would cause data leakage or are post-match results
 LEAKAGE_COLS = ["Odd_1", "Odd_2", "Score"]
 
@@ -33,6 +35,7 @@ def load_data(csv_path: str | Path) -> pd.DataFrame:
        then drop rows where either rank is NaN/invalid.
     5. Derive binary target: p1_wins = 1 if Winner == Player_1 else 0.
     6. Sort chronologically by Date.
+    7. Add pre-match player history (Elo, form, workload, head-to-head).
 
     Parameters
     ----------
@@ -68,7 +71,9 @@ def load_data(csv_path: str | Path) -> pd.DataFrame:
     df["p1_wins"] = (df["Winner"] == df["Player_1"]).astype(int)
 
     # Sort chronologically
-    df = df.sort_values("Date").reset_index(drop=True)
+    df = df.sort_values("Date", kind="stable").reset_index(drop=True)
+
+    df, _ = add_history_features(df)
 
     return df
 

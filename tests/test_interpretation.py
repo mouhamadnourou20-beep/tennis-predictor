@@ -5,7 +5,7 @@ Checks:
   1. get_importances returns a DataFrame with the correct columns and row count.
   2. Built-in importances sum to ~1.0.
   3. All feature names from the encoder appear in the output.
-  4. The top feature by permutation importance is rank_diff (dominant predictor).
+  4. The top feature by permutation importance is a player-strength difference.
   5. plot_importances saves a PNG file when save_path is provided.
   6. plot_importances does not raise when save_path=None (print-only mode).
   7. perm_std values are non-negative.
@@ -73,12 +73,13 @@ def test_all_features_present(importance_df, val_data):
     )
 
 
-# ── 4. rank_diff is the top permutation-importance feature ────────────────────
+# ── 4. A strength measure is the top permutation-importance feature ───────────
 
-def test_rank_diff_is_top_feature(importance_df):
+def test_top_feature_measures_strength(importance_df):
     top_feature = importance_df.sort_values("perm_importance", ascending=False).iloc[0]["feature"]
-    assert top_feature == "rank_diff", (
-        f"Expected 'rank_diff' as top permutation-importance feature; got '{top_feature}'."
+    strength = {"rank_diff", "log_rank_diff", "pts_diff", "elo_diff", "surface_elo_diff"}
+    assert top_feature in strength, (
+        f"Expected a strength difference as top feature; got '{top_feature}'."
     )
 
 

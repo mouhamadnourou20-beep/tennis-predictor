@@ -10,28 +10,20 @@ Launch with:
 from pathlib import Path
 
 import joblib
-import numpy as np
 import pandas as pd
 import streamlit as st
+from sklearn.metrics import accuracy_score, roc_auc_score
+
+from src.data_prep import load_data, split_data
+from src.feature_engineering import ROUND_ORDER, build_features
+from src.model import predict_p1_proba
+from src.player_history import add_history_features
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
 _ROOT       = Path(__file__).parent
 _MODEL_PATH = _ROOT / "models" / "rf_model.joblib"
 _ENC_PATH   = _ROOT / "models" / "encoders.joblib"
-_TRAIN_CSV  = _ROOT / "data" / "processed" / "train.csv"
-_VAL_CSV    = _ROOT / "data" / "processed" / "val.csv"
-
-# ── Round ordinal map (mirrors feature_engineering.py) ────────────────────────
-_ROUND_ORDER = {
-    "1st Round":     1,
-    "2nd Round":     2,
-    "Round Robin":   2,
-    "3rd Round":     3,
-    "4th Round":     4,
-    "Quarterfinals": 5,
-    "Semifinals":    6,
-    "The Final":     7,
-}
+_DATA_CSV   = _ROOT / "atp_tennis.csv"
 
 # ── Cached loaders ─────────────────────────────────────────────────────────────
 
@@ -42,109 +34,75 @@ def load_model_and_encoders():
     return model, encoders
 
 
-@st.cache_data
-def load_player_lookup() -> pd.DataFrame:
-    """Return a DataFrame indexed by player name with columns rank and pts.
+@st.cache_resource
+def load_data_and_history():
+    """Return (matches, final player history, latest rank/points per player).
 
-    Derived from train + val splits so the lookup is based only on data the
-    model was built with — holdout players are kept if they also appear in
-    train/val.
+    Built from every match in the CSV, so ranks and form are as recent as the
+    file itself.
     """
-    frames = []
-    for csv_path in (_TRAIN_CSV, _VAL_CSV):
-        df = pd.read_csv(csv_path, parse_dates=["Date"])
-        p1 = df[["Player_1", "Rank_1", "Pts_1", "Date"]].rename(
-            columns={"Player_1": "player", "Rank_1": "rank", "Pts_1": "pts"}
-        )
-        p2 = df[["Player_2", "Rank_2", "Pts_2", "Date"]].rename(
-            columns={"Player_2": "player", "Rank_2": "rank", "Pts_2": "pts"}
-        )
-        frames.extend([p1, p2])
+    df = load_data(_DATA_CSV)
+    _, history = add_history_features(df)
 
-    combined = pd.concat(frames).sort_values("Date")
-    latest   = (
-        combined.dropna(subset=["rank"])
-        .groupby("player")
-        .last()[["rank", "pts"]]
+    sides = [
+        df[[f"Player_{i}", f"Rank_{i}", f"Pts_{i}", "Date"]].set_axis(
+            ["player", "rank", "pts", "date"], axis=1
+        )
+        for i in (1, 2)
+    ]
+    latest = (
+        pd.concat(sides)
+        .sort_values("date", kind="stable")
+        .drop_duplicates("player", keep="last")
+        .set_index("player")
     )
-    return latest
+    return df, history, latest
 
 
 @st.cache_data
-def load_val_metrics() -> dict:
-    """Re-derive accuracy and ROC-AUC from saved artifacts on the val set."""
-    from sklearn.metrics import accuracy_score, roc_auc_score
-    from src.feature_engineering import build_features
-
+def load_holdout_metrics() -> dict:
+    """Accuracy and ROC-AUC on the most recent matches, never used in training."""
     model, encoders = load_model_and_encoders()
-    val_df  = pd.read_csv(_VAL_CSV, parse_dates=["Date"])
-    X_val, y_val, _, _ = build_features(val_df, encoders=encoders)
+    df, _, _ = load_data_and_history()
+    _, _, holdout = split_data(df, save=False)
 
-    y_pred  = model.predict(X_val)
-    y_proba = model.predict_proba(X_val)[:, 1]
+    X, y, _, _ = build_features(holdout, encoders=encoders)
+    proba = predict_p1_proba(model, X)
 
     return {
-        "accuracy": accuracy_score(y_val, y_pred),
-        "roc_auc":  roc_auc_score(y_val, y_proba),
+        "accuracy": accuracy_score(y, proba >= 0.5),
+        "rank_accuracy": accuracy_score(y, holdout["Rank_1"] < holdout["Rank_2"]),
+        "roc_auc": roc_auc_score(y, proba),
+        "start": holdout["Date"].min(),
+        "end": holdout["Date"].max(),
     }
 
 
 # ── Prediction helper ──────────────────────────────────────────────────────────
 
-def _build_single_row(
-    rank1: float, pts1: float,
-    rank2: float, pts2: float,
-    surface: str, round_: str, series: str, court: str, best_of: int,
-    encoders: dict,
-) -> pd.DataFrame:
-    """Construct a single-row feature DataFrame for inference."""
-    pts1_imp = pts1 if not np.isnan(pts1) else encoders["pts1_median"]
-    pts2_imp = pts2 if not np.isnan(pts2) else encoders["pts2_median"]
-
-    row: dict = {
-        "rank_diff":     rank1 - rank2,
-        "pts_diff":      pts1_imp - pts2_imp,
-        "Best of":       best_of,
-        "round_ordinal": _ROUND_ORDER.get(round_, 1),
-        "court_outdoor": int(court == "Outdoor"),
-    }
-
-    for cat in encoders["surface_categories"]:
-        row[f"surface_{cat.lower()}"] = int(surface == cat)
-
-    for cat in encoders["series_categories"]:
-        col = "series_" + cat.lower().replace(" ", "_")
-        row[col] = int(series == cat)
-
-    return pd.DataFrame([row])[encoders["feature_names"]]
-
-
 def predict_match(
     player1: str, player2: str,
     surface: str, round_: str, series: str, court: str, best_of: int,
     rank1_override: int | None, rank2_override: int | None,
-    player_lookup: pd.DataFrame,
+    player_lookup: pd.DataFrame, history, as_of: pd.Timestamp,
     model, encoders: dict,
 ) -> tuple[float, float]:
-    """Return (p1_win_prob, p2_win_prob)."""
+    """Return (p1_win_prob, p2_win_prob) for a match played on *as_of*."""
+    row = {
+        "Surface": surface, "Round": round_, "Series": series,
+        "Court": court, "Best of": best_of, "p1_wins": 0,
+        **history.snapshot(player1, player2, surface, as_of),
+    }
+    for i, (player, override) in enumerate(
+        ((player1, rank1_override), (player2, rank2_override)), 1
+    ):
+        row[f"Rank_{i}"] = override if override is not None else player_lookup.loc[player, "rank"]
+        row[f"Pts_{i}"] = player_lookup.loc[player, "pts"]
 
-    def _get(player: str, override_rank: int | None) -> tuple[float, float]:
-        if player in player_lookup.index:
-            row = player_lookup.loc[player]
-            rank = float(override_rank) if override_rank is not None else float(row["rank"])
-            pts  = float(row["pts"]) if not pd.isna(row["pts"]) else float("nan")
-        else:
-            rank = float(override_rank) if override_rank is not None else float("nan")
-            pts  = float("nan")
-        return rank, pts
-
-    rank1, pts1 = _get(player1, rank1_override)
-    rank2, pts2 = _get(player2, rank2_override)
-
-    X = _build_single_row(rank1, pts1, rank2, pts2,
-                          surface, round_, series, court, best_of, encoders)
-    proba = model.predict_proba(X)[0]
-    return float(proba[1]), float(proba[0])   # p1_win_prob, p2_win_prob
+    frame = pd.DataFrame([row]).astype({f"{c}_{i}": float for c in ("Rank", "Pts") for i in (1, 2)})
+    X, _, _, _ = build_features(frame, encoders=encoders)
+    p1 = float(predict_p1_proba(model, X)[0])
+    return p1, 1.0 - p1
 
 
 # ── Page layout ────────────────────────────────────────────────────────────────
@@ -157,37 +115,41 @@ def main() -> None:
     )
 
     model, encoders = load_model_and_encoders()
-    player_lookup   = load_player_lookup()
+    df, history, player_lookup = load_data_and_history()
+    last_date = df["Date"].max()
+    as_of     = last_date + pd.Timedelta(days=1)
 
     player_names  = sorted(player_lookup.index.tolist())
     surface_opts  = sorted(encoders["surface_categories"])
     series_opts   = sorted(encoders["series_categories"])
-    round_opts    = list(_ROUND_ORDER.keys())
+    round_opts    = list(ROUND_ORDER.keys())
     court_opts    = ["Outdoor", "Indoor"]
 
     # ── Sidebar — model info ──────────────────────────────────────────────────
     with st.sidebar:
         st.header("🤖 Model Info")
         st.caption("Random Forest Classifier")
-        st.caption("Train: 48,351 matches  |  Val: 10,361 matches")
-        st.caption("Chronological split (no data leakage)")
+        st.caption("Chronological split: past matches only")
         st.divider()
 
-        st.subheader("Validation Metrics")
+        st.subheader("Holdout Metrics")
         with st.spinner("Loading metrics…"):
-            metrics = load_val_metrics()
+            metrics = load_holdout_metrics()
         col_a, col_b = st.columns(2)
         col_a.metric("Accuracy",  f"{metrics['accuracy']:.1%}")
         col_b.metric("ROC-AUC",   f"{metrics['roc_auc']:.3f}")
+        st.caption(
+            f"{metrics['start']:%b %Y} to {metrics['end']:%b %Y}. "
+            f"Picking the better-ranked player: {metrics['rank_accuracy']:.1%}."
+        )
 
         st.divider()
         st.subheader("Key Features")
         st.markdown(
-            "- `rank_diff` — most predictive\n"
-            "- `pts_diff` — secondary signal\n"
-            "- Context features (surface, series, round) contribute marginally"
+            "- Elo, overall and per surface\n"
+            "- Ranking and points\n"
+            "- Recent form, workload, head-to-head"
         )
-        st.caption("See `data/processed/feature_importance.png` for full chart.")
 
     # ── Main panel ────────────────────────────────────────────────────────────
     st.title("🎾 ATP Tennis Match Predictor")
@@ -208,15 +170,13 @@ def main() -> None:
             options=player_names,
             index=player_names.index("Djokovic N.") if "Djokovic N." in player_names else 0,
         )
-        p1_known = player1 in player_lookup.index
-        if p1_known:
-            p1_rank_display = int(player_lookup.loc[player1, "rank"])
-            st.caption(f"Latest recorded rank: **{p1_rank_display}**")
-        else:
-            st.caption("Player not in dataset — enter rank manually.")
+        st.caption(
+            f"Latest recorded rank: **{int(player_lookup.loc[player1, 'rank'])}** "
+            f"(last match {player_lookup.loc[player1, 'date']:%d/%m/%Y})"
+        )
 
         rank1_override = None
-        if not p1_known or st.checkbox("Override rank for Player 1", key="or1"):
+        if st.checkbox("Override rank for Player 1", key="or1"):
             rank1_override = st.number_input(
                 "Player 1 rank", min_value=1, max_value=2000, value=50, key="r1"
             )
@@ -227,15 +187,13 @@ def main() -> None:
             options=player_names,
             index=player_names.index("Federer R.") if "Federer R." in player_names else 1,
         )
-        p2_known = player2 in player_lookup.index
-        if p2_known:
-            p2_rank_display = int(player_lookup.loc[player2, "rank"])
-            st.caption(f"Latest recorded rank: **{p2_rank_display}**")
-        else:
-            st.caption("Player not in dataset — enter rank manually.")
+        st.caption(
+            f"Latest recorded rank: **{int(player_lookup.loc[player2, 'rank'])}** "
+            f"(last match {player_lookup.loc[player2, 'date']:%d/%m/%Y})"
+        )
 
         rank2_override = None
-        if not p2_known or st.checkbox("Override rank for Player 2", key="or2"):
+        if st.checkbox("Override rank for Player 2", key="or2"):
             rank2_override = st.number_input(
                 "Player 2 rank", min_value=1, max_value=2000, value=50, key="r2"
             )
@@ -267,13 +225,23 @@ def main() -> None:
                     player1, player2,
                     surface, round_, series, court, best_of,
                     rank1_override, rank2_override,
-                    player_lookup, model, encoders,
+                    player_lookup, history, as_of, model, encoders,
                 )
 
             st.divider()
             st.subheader("Prediction")
 
             res1, res2 = st.columns(2)
+
+            inactive = [
+                p for p in (player1, player2)
+                if (last_date - player_lookup.loc[p, "date"]).days > 180
+            ]
+            if inactive:
+                st.warning(
+                    f"No match in over six months for {', '.join(inactive)}: "
+                    "this prediction relies on outdated form and ranking."
+                )
 
             # ── Player 1 result ───────────────────────────────────────────────
             with res1:
@@ -302,12 +270,8 @@ def main() -> None:
                 )
 
             # ── Rank context ──────────────────────────────────────────────────
-            r1 = rank1_override or (
-                int(player_lookup.loc[player1, "rank"]) if player1 in player_lookup.index else "?"
-            )
-            r2 = rank2_override or (
-                int(player_lookup.loc[player2, "rank"]) if player2 in player_lookup.index else "?"
-            )
+            r1 = rank1_override or int(player_lookup.loc[player1, "rank"])
+            r2 = rank2_override or int(player_lookup.loc[player2, "rank"])
             st.caption(
                 f"Ranks used — {player1}: #{r1}  |  {player2}: #{r2}  "
                 f"|  {surface} · {round_} · {series} · {court} · Best of {best_of}"
@@ -316,9 +280,10 @@ def main() -> None:
     # ── Footer ────────────────────────────────────────────────────────────────
     st.divider()
     st.caption(
-        "Model trained on ATP match data 2000–2023. "
-        "Predictions are based on historical rankings — not live data. "
-        "Betting odds excluded to avoid data leakage."
+        f"ATP data {df['Date'].min():%Y} to {last_date:%d/%m/%Y}. "
+        "Rankings and form are those of that date, not live data. "
+        "These probabilities are estimates and are not betting advice: the model "
+        "is less accurate than bookmaker odds."
     )
 
 

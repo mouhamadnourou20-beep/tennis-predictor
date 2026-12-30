@@ -17,6 +17,7 @@ load_model(path)
 
 from pathlib import Path
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import (
@@ -25,7 +26,7 @@ from sklearn.metrics import (
     classification_report,
 )
 
-from src.feature_engineering import build_features, save_encoders
+from src.feature_engineering import DIFF_COLS, build_features, save_encoders
 
 MODEL_PATH = Path(__file__).parent.parent / "models" / "rf_model.joblib"
 
@@ -63,6 +64,17 @@ def train_model(
     return model, encoders
 
 
+def predict_p1_proba(model, X: pd.DataFrame) -> np.ndarray:
+    """Probability that player 1 wins, independent of the order of the players.
+
+    Averages the forward prediction with the complement of the swapped one, so
+    that P(A beats B) == 1 - P(B beats A).
+    """
+    swapped = X.copy()
+    swapped[DIFF_COLS] = -swapped[DIFF_COLS]
+    return (model.predict_proba(X)[:, 1] + 1.0 - model.predict_proba(swapped)[:, 1]) / 2.0
+
+
 def evaluate_model(
     model: RandomForestClassifier,
     val_df: pd.DataFrame,
@@ -86,8 +98,8 @@ def evaluate_model(
     """
     X_val, y_val, _, _ = build_features(val_df, encoders=encoders)
 
-    y_pred      = model.predict(X_val)
-    y_proba     = model.predict_proba(X_val)[:, 1]
+    y_proba     = predict_p1_proba(model, X_val)
+    y_pred      = (y_proba >= 0.5).astype(int)
 
     accuracy    = accuracy_score(y_val, y_pred)
     roc_auc     = roc_auc_score(y_val, y_proba)
